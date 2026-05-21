@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>6S Audit App</title>
+  <meta name="description" content="Weekly 6S audit checklist app with local saving, scoring, reports, CSV export, and JSON backup." />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --panel: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --line: #d8e0ec;
+      --brand: #0f172a;
+      --accent: #2563eb;
+      --good: #16a34a;
+      --warn: #d97706;
+      --bad: #dc2626;
+      --soft: #eef4ff;
+      --shadow: 0 16px 40px rgba(15, 23, 42, 0.10);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: linear-gradient(135deg, #eef4ff 0%, #f8fafc 45%, #eef2f7 100%);
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.45;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(15, 23, 42, 0.96);
+      color: #fff;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 8px 26px rgba(15, 23, 42, 0.18);
+    }
+
+    .header-inner {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 18px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+    }
+
+    .brand h1 { margin: 0; font-size: clamp(1.3rem, 2.8vw, 2rem); letter-spacing: -0.03em; }
+    .brand p { margin: 4px 0 0; color: #cbd5e1; font-size: .94rem; }
+    .header-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+
+    main { max-width: 1220px; margin: 0 auto; padding: 24px 20px 60px; }
+
+    .grid { display: grid; gap: 18px; }
+    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid rgba(216, 224, 236, .9);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px;
+    }
+
+    .card h2, .card h3 { margin: 0 0 12px; letter-spacing: -0.02em; }
+    .card h2 { font-size: 1.2rem; }
+    .card h3 { font-size: 1rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+
+    label { display: block; font-size: .85rem; color: var(--muted); font-weight: 700; margin: 0 0 6px; }
+    input, select, textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 11px 12px;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+      outline: none;
+      transition: border .15s, box-shadow .15s;
+    }
+    textarea { min-height: 74px; resize: vertical; }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(37, 99, 235, .12); }
+
+    button, .button-label {
+      border: 0;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-weight: 800;
+      cursor: pointer;
+      background: var(--brand);
+      color: #fff;
+      font: inherit;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform .12s, box-shadow .12s, opacity .12s;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    button:hover, .button-label:hover { transform: translateY(-1px); box-shadow: 0 10px 22px rgba(15, 23, 42, .18); }
+    button.secondary, .button-label.secondary { background: #e2e8f0; color: #0f172a; }
+    button.blue { background: var(--accent); }
+    button.green { background: var(--good); }
+    button.red { background: var(--bad); }
+    button.ghost { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.28); }
+    button.small { padding: 7px 10px; font-size: .86rem; border-radius: 10px; }
+
+    .kpi {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-height: 104px;
+      justify-content: center;
+    }
+    .kpi span { color: var(--muted); font-size: .82rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; }
+    .kpi strong { font-size: clamp(1.8rem, 4vw, 2.7rem); letter-spacing: -0.05em; }
+    .kpi small { color: var(--muted); }
+
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0; }
+    .tab { background: #e2e8f0; color: #0f172a; }
+    .tab.active { background: var(--accent); color: #fff; }
+
+    .category-card { overflow: hidden; padding: 0; }
+    .category-head {
+      padding: 18px;
+      background: linear-gradient(135deg, #0f172a, #1e293b);
+      color: #fff;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+    }
+    .category-head h2 { margin: 0; }
+    .category-head .score-pill { background: rgba(255,255,255,.12); padding: 9px 12px; border-radius: 999px; font-weight: 900; }
+
+    .audit-item {
+      display: grid;
+      grid-template-columns: 46px 1fr;
+      gap: 14px;
+      padding: 18px;
+      border-top: 1px solid var(--line);
+    }
+    .item-num {
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      background: var(--soft);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+    }
+    .item-text { font-weight: 750; margin-bottom: 12px; }
+
+    .score-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px; }
+    .score-row label { margin: 0; }
+    .score-radio input { display: none; }
+    .score-radio span {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink);
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .score-radio input:checked + span { background: var(--accent); color: #fff; border-color: var(--accent); box-shadow: 0 8px 18px rgba(37, 99, 235, .25); }
+
+    .item-meta { display: grid; grid-template-columns: 1.2fr 1fr 150px 150px; gap: 10px; margin-top: 12px; }
+    .status-open { color: var(--bad); font-weight: 900; }
+    .status-progress { color: var(--warn); font-weight: 900; }
+    .status-closed { color: var(--good); font-weight: 900; }
+
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 11px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { font-size: .78rem; text-transform: uppercase; color: var(--muted); letter-spacing: .07em; }
+    tr:hover td { background: #f8fafc; }
+
+    .muted { color: var(--muted); }
+    .hide { display: none !important; }
+    .summary-list { display: grid; gap: 10px; }
+    .summary-line { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .bar { height: 10px; border-radius: 999px; background: #e2e8f0; overflow: hidden; margin-top: 7px; }
+    .bar > div { height: 100%; background: var(--accent); width: 0%; transition: width .2s; }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 14px;
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      z-index: 100;
+      transform: translateY(120%);
+      opacity: 0;
+      transition: .2s;
+      max-width: 360px;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+
+    .print-only { display: none; }
+
+    @media (max-width: 920px) {
+      .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; }
+      .header-inner { align-items: flex-start; flex-direction: column; }
+      .header-actions { justify-content: flex-start; }
+      .item-meta { grid-template-columns: 1fr; }
+      .audit-item { grid-template-columns: 1fr; }
+      .item-num { width: auto; justify-content: flex-start; padding-left: 13px; }
+      table { font-size: .92rem; }
+    }
+
+    @media print {
+      header, .tabs, .no-print, button, .button-label, input[type="file"] { display: none !important; }
+      body { background: #fff; }
+      main { max-width: none; padding: 0; }
+      .card, .category-card { box-shadow: none; border: 1px solid #cbd5e1; break-inside: avoid; margin-bottom: 14px; }
+      .audit-item { break-inside: avoid; }
+      .score-radio span { border-color: #222; }
+      .print-only { display: block; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <h1>6S Audit App</h1>
+        <p>Weekly shop-area audits • scoring • corrective actions • saved records</p>
+      </div>
+      <div class="header-actions no-print">
+        <button class="ghost" id="newAuditBtn">New Audit</button>
+        <button class="blue" id="saveAuditBtn">Save Audit</button>
+        <button class="green" id="exportCsvBtn">Export CSV</button>
+        <button class="secondary" id="printBtn">Print / PDF</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="grid grid-4">
+      <div class="card kpi"><span>Overall Score</span><strong id="overallScore">0.00</strong><small id="scoreLabel">Not scored yet</small></div>
+      <div class="card kpi"><span>Items Scored</span><strong id="itemsScored">0/42</strong><small>Score every item 0 to 5</small></div>
+      <div class="card kpi"><span>Open Actions</span><strong id="openActions">0</strong><small>Corrective actions needing ownership</small></div>
+      <div class="card kpi"><span>Audit Status</span><strong id="auditStatus">Draft</strong><small id="lastSaved">Not saved yet</small></div>
+    </section>
+
+    <section class="card" style="margin-top:18px;">
+      <h2>Audit Information</h2>
+      <div class="grid grid-4">
+        <div><label for="auditDate">Audit Date</label><input id="auditDate" type="date" /></div>
+        <div><label for="auditWeek">Audit Week</label><input id="auditWeek" type="week" /></div>
+        <div><label for="area">Shop Area</label><input id="area" list="areaList" placeholder="Example: Machine Shop" /></div>
+        <div><label for="auditor">Auditor</label><input id="auditor" placeholder="Name" /></div>
+      </div>
+      <datalist id="areaList">
+        <option value="Machine Shop"></option>
+        <option value="Assembly"></option>
+        <option value="Weld Shop"></option>
+        <option value="Paint / Blast"></option>
+        <option value="Warehouse"></option>
+        <option value="Test Area"></option>
+        <option value="Shipping / Receiving"></option>
+        <option value="Inspection"></option>
+      </datalist>
+      <div style="margin-top:14px;">
+        <label for="overallNotes">Overall Notes</label>
+        <textarea id="overallNotes" placeholder="Capture observations, wins, recurring issues, or leadership notes..."></textarea>
+      </div>
+    </section>
+
+    <section class="card" style="margin-top:18px;">
+      <div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap;">
+        <div>
+          <h2>Score Summary</h2>
+          <p class="muted" style="margin:0;">Matches the original spreadsheet category averages and overall average.</p>
+        </div>
+        <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="secondary" id="exportJsonBtn">Backup JSON</button>
+          <label class="button-label secondary" for="importJson">Import JSON</label>
+          <input id="importJson" type="file" accept="application/json" class="hide" />
+          <button class="red" id="clearAllBtn">Clear Saved Data</button>
+        </div>
+      </div>
+      <div class="grid grid-2" style="margin-top:12px;">
+        <div class="summary-list" id="categorySummary"></div>
+        <div>
+          <h3>Saved Audits</h3>
+          <div style="overflow:auto; max-height:330px;">
+            <table>
+              <thead><tr><th>Date</th><th>Week</th><th>Area</th><th>Score</th><th>Actions</th><th class="no-print">Open</th></tr></thead>
+              <tbody id="savedAuditsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="tabs no-print" id="tabs"></div>
+    <section id="auditContainer"></section>
+  </main>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = 'sixSAuditApp.v1';
+    const CATEGORIES = [
+      { name: 'Safety', items: [
+        'No recordable safety incidents since last audit. 0 if any occurrence',
+        'Tripping dangers such as electrical cables, scrap steel, pallets, etc. are removed from standing / walking areas',
+        'Work areas requiring personal protective equipment (PPE) are clearly labeled. All PPE is in reliable condition and is properly stored in a easily accessible and labeled location for use. Verify all observed are wearing PPE',
+        'E-Stops and local disconnects are highly visible, labeled and located for easy access in case of an emergency, electrical panels unobstructed and easily accessible, floor markings present and in good condition',
+        'Fire extinguishers and other emergency equipment such as blood spill kits, eyewash stations, first aid kits and defibrillators are prominently displayed, unobstructed, and clean - fire extinguishers fully charged',
+        'Slippery conditions due to water, oil, paint etc. are not present',
+        'The workplace layout accommodates easy exit in case of an emergency, exit paths are clear and unobstructed',
+        'Walkways and vehicle paths are clearly identified and unobstructed. Exits are clearly labeled and unobstructed, exit doors are secure-locked from outside and functioning',
+        'Equipment safety concerns are clearly identified. Safety guards are painted, in good working condition and provide adequate protection',
+        'Hazardous environmental conditions are not present. Fumes, mist, flammables properly containerized'
+      ]},
+      { name: 'Sort', items: [
+        'Only the required spare parts, raw material, WIP etc. are present at the workstation. Items not required to make the current product are removed from the workplace',
+        'Only the required tools are present at the workstation. Items not required to make the current product are removed from the workplace',
+        'Only the required paperwork is present at the workstation. Out-dated or otherwise unnecessary posters, memos, announcement, reports etc. are removed from the workplace',
+        'Only the required equipment is present at the workstation. All obsolete, broken or unnecessary equipment, shelves, workbenches, carts etc. not required to make the current product removed from the workplace',
+        'Only the required furniture is present at the workstation. All broken or unnecessary chairs, shelves, lockers, workbenches etc. not required to make the current product are removed from the workplace'
+      ]},
+      { name: 'Straighten', items: [
+        'Locations for containers, boxes, bins, WIP, Materials etc. is clearly defined and properly marked',
+        'Proper Handling/Damage Prevention - Parts are protected using dividers or other protected materials for handling to prevent damage.',
+        'Tools have a designated storage location that is within reach of the operator. The location is properly labeled and tools can easily be identified if absent',
+        'Paperwork is properly labeled and has a clearly defined and labeled location that is visible to the operators',
+        'Equipment is clearly identified (numbered, named, color coded, etc.) and placed in a properly identified location',
+        'Furniture is clearly identified (numbered, named, color coded, etc.) and placed in a properly identified location',
+        'Personal items and supplies are placed in an identified location'
+      ]},
+      { name: 'Shine', items: [
+        'Containers, boxes, bins, etc. used as totes are clean and not cracked or torn, or otherwise damaged. Neat and orderly arrangement',
+        'Tools are kept clean and in good working order. Where possible, tools are stored in a manner to keep them clean, organized and free from risk of damage',
+        'Paperwork and labels are not torn and are legible',
+        'Workstations are kept clean, free from excessive/abnormal dirt',
+        'Equipment free from dirt, oil leaks, debris, grease, or build up',
+        'Floors are free from dirt, debris, oil, parts, hardware, empty boxes, skids, packing materials etc., and aisles are clear and clean',
+        'Schedule times, frequency and responsibilities to clean areas of the workplace. Pre run, post run station cleaning and setup',
+        'Cleaning equipment and supplies are neatly stored and readily available when needed'
+      ]},
+      { name: 'Standardize', items: [
+        'Tools, equipment, paperwork, furniture, etc. are stored neatly in designated areas and are returned immediately after each use',
+        'Controlled Documents are legible and date and revision numbers are clearly visible.',
+        'Product waste (e.g. shavings, containers, liquids, wrappers, etc.) is consistently and regularly cleaned up and removed from the workplace',
+        'Preventive measures have been implemented to ensure right-sized inventory, including standard work, standard WIP and visual Kanban systems',
+        'Previous audit results are posted and clearly visible to the entire team',
+        'Items for Improvement identified during the previous audit have been completed',
+        'Performance Scoreboards are up to date, complete data for time of audit'
+      ]},
+      { name: 'Sustain', items: [
+        'A member of Management has participated in a 5S activity such as an audit or other activity within the past month',
+        "All members have been trained in 5S (<20% = 0, 20% - 39%= 1, 40% - 59% = 2, 60% - 79% =3 80% - 99% =4, 100% = 5) Personnel can explain meaning of the 5S's",
+        'Time and resources are allocated to 5S activities (e.g. designated daily/weekly clean-up time)',
+        'All operators, team leaders, supervisors, etc. are assigned 5S activities to be completed at least once/month',
+        'The team took the initiative to make improvements to the workplace that were not identified during the last 5S audit'
+      ]}
+    ];
+
+    const SCORE_LABELS = {
+      0: 'Zero Effort',
+      1: 'Slight Effort',
+      2: 'Moderate Effort',
+      3: 'Minimal Acceptable Level',
+      4: 'Above Average',
+      5: 'Outstanding Results'
+    };
+
+    let activeCategory = CATEGORIES[0].name;
+    let currentAudit = blankAudit();
+    let savedAudits = loadSavedAudits();
+
+    function todayISO() { return new Date().toISOString().slice(0, 10); }
+    function weekISO(dateString) {
+      const d = new Date(dateString + 'T00:00:00');
+      const target = new Date(d.valueOf());
+      const dayNr = (d.getDay() + 6) % 7;
+      target.setDate(target.getDate() - dayNr + 3);
+      const firstThursday = new Date(target.getFullYear(), 0, 4);
+      const week = 1 + Math.round(((target - firstThursday) / 86400000 - 3 + ((firstThursday.getDay() + 6) % 7)) / 7);
+      return `${target.getFullYear()}-W${String(week).padStart(2, '0')}`;
+    }
+    function uid() { return 'audit-' + Date.now() + '-' + Math.random().toString(16).slice(2); }
+
+    function blankAudit() {
+      const date = todayISO();
+      const responses = {};
+      CATEGORIES.forEach(cat => cat.items.forEach((text, idx) => {
+        const num = itemNumber(cat.name, idx);
+        responses[num] = { score: '', comment: '', owner: '', dueDate: '', status: 'Open' };
+      }));
+      return {
+        id: uid(), date, week: weekISO(date), area: '', auditor: '', notes: '', responses,
+        createdAt: new Date().toISOString(), updatedAt: null
+      };
+    }
+
+    function itemNumber(categoryName, itemIndex) {
+      let count = 0;
+      for (const cat of CATEGORIES) {
+        if (cat.name === categoryName) return count + itemIndex + 1;
+        count += cat.items.length;
+      }
+      return itemIndex + 1;
+    }
+
+    function loadSavedAudits() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); }
+      catch { return []; }
+    }
+    function persistSavedAudits() { localStorage.setItem(STORAGE_KEY, JSON.stringify(savedAudits)); }
+
+    function render() {
+      document.getElementById('auditDate').value = currentAudit.date || '';
+      document.getElementById('auditWeek').value = currentAudit.week || '';
+      document.getElementById('area').value = currentAudit.area || '';
+      document.getElementById('auditor').value = currentAudit.auditor || '';
+      document.getElementById('overallNotes').value = currentAudit.notes || '';
+      renderTabs();
+      renderAuditItems();
+      renderSummary();
+      renderSavedAudits();
+      updateKPIs();
+    }
+
+    function renderTabs() {
+      const tabs = document.getElementById('tabs');
+      tabs.innerHTML = '';
+      CATEGORIES.forEach(cat => {
+        const btn = document.createElement('button');
+        btn.className = `tab ${cat.name === activeCategory ? 'active' : ''}`;
+        btn.textContent = `${cat.name} (${categoryAverage(cat.name).toFixed(2)})`;
+        btn.onclick = () => { activeCategory = cat.name; render(); };
+        tabs.appendChild(btn);
+      });
+    }
+
+    function renderAuditItems() {
+      const cat = CATEGORIES.find(c => c.name === activeCategory);
+      const container = document.getElementById('auditContainer');
+      container.innerHTML = '';
+      const card = document.createElement('div');
+      card.className = 'card category-card';
+      card.innerHTML = `<div class="category-head"><div><h2>${cat.name} Activity Descriptions</h2><div class="muted" style="color:#cbd5e1;">Score: 0 Zero Effort • 3 Minimum Acceptable • 5 Outstanding</div></div><div class="score-pill">Average: ${categoryAverage(cat.name).toFixed(2)}</div></div>`;
+      cat.items.forEach((text, idx) => {
+        const num = itemNumber(cat.name, idx);
+        const response = currentAudit.responses[num] || { score:'', comment:'', owner:'', dueDate:'', status:'Open' };
+        const item = document.createElement('div');
+        item.className = 'audit-item';
+        item.innerHTML = `
+          <div class="item-num">${num}</div>
+          <div>
+            <div class="item-text">${escapeHtml(text)}</div>
+            <label>Score</label>
+            <div class="score-row">${[0,1,2,3,4,5].map(score => `
+              <label class="score-radio" title="${SCORE_LABELS[score]}">
+                <input type="radio" name="score-${num}" value="${score}" ${String(response.score) === String(score) ? 'checked' : ''} />
+                <span>${score}</span>
+              </label>`).join('')}
+            </div>
+            <div class="grid grid-2">
+              <div><label>Comments / Evidence</label><textarea data-field="comment" data-num="${num}" placeholder="Observation, evidence, or reason for score...">${escapeHtml(response.comment || '')}</textarea></div>
+              <div><label>Corrective Action Required</label><textarea data-field="action" data-num="${num}" placeholder="What needs to happen?">${escapeHtml(response.action || '')}</textarea></div>
+            </div>
+            <div class="item-meta">
+              <div><label>Responsible Owner</label><input data-field="owner" data-num="${num}" value="${escapeAttr(response.owner || '')}" placeholder="Owner" /></div>
+              <div><label>Due Date</label><input data-field="dueDate" data-num="${num}" type="date" value="${escapeAttr(response.dueDate || '')}" /></div>
+              <div><label>Status</label><select data-field="status" data-num="${num}"><option>Open</option><option>In Progress</option><option>Closed</option></select></div>
+              <div><label>Score Label</label><input value="${response.score === '' ? '' : SCORE_LABELS[response.score]}" readonly /></div>
+            </div>
+          </div>`;
+        card.appendChild(item);
+        const select = item.querySelector(`select[data-field="status"]`);
+        select.value = response.status || 'Open';
+      });
+      container.appendChild(card);
+      attachAuditListeners();
+    }
+
+    function attachAuditListeners() {
+      document.querySelectorAll('input[type="radio"][name^="score-"]').forEach(input => {
+        input.addEventListener('change', e => {
+          const num = e.target.name.replace('score-', '');
+          currentAudit.responses[num].score = Number(e.target.value);
+          markDraft(); render();
+        });
+      });
+      document.querySelectorAll('[data-field]').forEach(field => {
+        field.addEventListener('input', e => {
+          const num = e.target.dataset.num;
+          const key = e.target.dataset.field;
+          currentAudit.responses[num][key] = e.target.value;
+          markDraft(); updateKPIs(); renderSummary();
+        });
+        field.addEventListener('change', e => {
+          const num = e.target.dataset.num;
+          const key = e.target.dataset.field;
+          currentAudit.responses[num][key] = e.target.value;
+          markDraft(); updateKPIs(); renderSummary();
+        });
+      });
+    }
+
+    function syncHeaderFields() {
+      currentAudit.date = document.getElementById('auditDate').value;
+      currentAudit.week = document.getElementById('auditWeek').value;
+      currentAudit.area = document.getElementById('area').value.trim();
+      currentAudit.auditor = document.getElementById('auditor').value.trim();
+      currentAudit.notes = document.getElementById('overallNotes').value.trim();
+      currentAudit.updatedAt = new Date().toISOString();
+    }
+
+    function categoryAverage(categoryName) {
+      const cat = CATEGORIES.find(c => c.name === categoryName);
+      const scores = cat.items.map((_, idx) => currentAudit.responses[itemNumber(categoryName, idx)]?.score).filter(v => v !== '' && v !== undefined && v !== null).map(Number);
+      if (!scores.length) return 0;
+      return scores.reduce((a,b) => a + b, 0) / scores.length;
+    }
+
+    function overallAverage() {
+      const categoryScores = CATEGORIES.map(cat => categoryAverage(cat.name)).filter(score => score > 0 || categoryScoredCount(cat.name) > 0);
+      if (!categoryScores.length) return 0;
+      return categoryScores.reduce((a,b) => a+b, 0) / categoryScores.length;
+    }
+
+    function categoryScoredCount(categoryName) {
+      const cat = CATEGORIES.find(c => c.name === categoryName);
+      return cat.items.filter((_, idx) => {
+        const value = currentAudit.responses[itemNumber(categoryName, idx)]?.score;
+        return value !== '' && value !== undefined && value !== null;
+      }).length;
+    }
+
+    function scoredCount() {
+      return Object.values(currentAudit.responses).filter(r => r.score !== '' && r.score !== undefined && r.score !== null).length;
+    }
+
+    function actionCount(onlyOpen = false) {
+      return Object.values(currentAudit.responses).filter(r => {
+        const hasAction = (r.action || '').trim() || (r.owner || '').trim() || r.dueDate;
+        if (!hasAction) return false;
+        return onlyOpen ? r.status !== 'Closed' : true;
+      }).length;
+    }
+
+    function updateKPIs() {
+      const avg = overallAverage();
+      const scored = scoredCount();
+      document.getElementById('overallScore').textContent = avg.toFixed(2);
+      document.getElementById('itemsScored').textContent = `${scored}/42`;
+      document.getElementById('openActions').textContent = actionCount(true);
+      document.getElementById('scoreLabel').textContent = avg >= 4.5 ? 'Outstanding Results' : avg >= 3.5 ? 'Above Average' : avg >= 3 ? 'Minimum Acceptable' : scored ? 'Needs attention' : 'Not scored yet';
+    }
+
+    function renderSummary() {
+      const el = document.getElementById('categorySummary');
+      el.innerHTML = '';
+      CATEGORIES.forEach(cat => {
+        const avg = categoryAverage(cat.name);
+        const scored = categoryScoredCount(cat.name);
+        const total = cat.items.length;
+        const line = document.createElement('div');
+        line.className = 'summary-line';
+        line.innerHTML = `<div style="flex:1;"><strong>${cat.name}</strong><div class="muted">${scored}/${total} items scored</div><div class="bar"><div style="width:${Math.min(avg / 5 * 100, 100)}%"></div></div></div><strong>${avg.toFixed(2)}</strong>`;
+        el.appendChild(line);
+      });
+    }
+
+    function renderSavedAudits() {
+      const body = document.getElementById('savedAuditsBody');
+      body.innerHTML = '';
+      if (!savedAudits.length) {
+        body.innerHTML = '<tr><td colspan="6" class="muted">No saved audits yet. Save your first weekly audit to start building history.</td></tr>';
+        return;
+      }
+      [...savedAudits].sort((a,b) => (b.updatedAt || b.createdAt || '').localeCompare(a.updatedAt || a.createdAt || '')).forEach(audit => {
+        const row = document.createElement('tr');
+        row.innerHTML = `<td>${escapeHtml(audit.date || '')}</td><td>${escapeHtml(audit.week || '')}</td><td>${escapeHtml(audit.area || '')}</td><td><strong>${Number(audit.overallScore || 0).toFixed(2)}</strong></td><td>${audit.openActions || 0}</td><td class="no-print"><button class="small secondary" data-load="${audit.id}">Load</button></td>`;
+        body.appendChild(row);
+      });
+      document.querySelectorAll('[data-load]').forEach(btn => btn.onclick = () => loadAudit(btn.dataset.load));
+    }
+
+    function saveAudit() {
+      syncHeaderFields();
+      if (!currentAudit.area) {
+        showToast('Add a shop area before saving.');
+        document.getElementById('area').focus();
+        return;
+      }
+      currentAudit.overallScore = overallAverage();
+      currentAudit.openActions = actionCount(true);
+      currentAudit.scoredCount = scoredCount();
+      currentAudit.updatedAt = new Date().toISOString();
+      const index = savedAudits.findIndex(a => a.id === currentAudit.id);
+      if (index >= 0) savedAudits[index] = structuredClone(currentAudit);
+      else savedAudits.push(structuredClone(currentAudit));
+      persistSavedAudits();
+      document.getElementById('auditStatus').textContent = 'Saved';
+      document.getElementById('lastSaved').textContent = 'Saved ' + new Date().toLocaleString();
+      renderSavedAudits();
+      showToast('Audit saved locally in this browser. Use JSON backup for a portable copy.');
+    }
+
+    function loadAudit(id) {
+      const audit = savedAudits.find(a => a.id === id);
+      if (!audit) return;
+      currentAudit = structuredClone(audit);
+      activeCategory = CATEGORIES[0].name;
+      document.getElementById('auditStatus').textContent = 'Loaded';
+      document.getElementById('lastSaved').textContent = audit.updatedAt ? 'Last saved ' + new Date(audit.updatedAt).toLocaleString() : 'Loaded saved record';
+      render();
+      showToast('Saved audit loaded.');
+    }
+
+    function newAudit() {
+      currentAudit = blankAudit();
+      activeCategory = CATEGORIES[0].name;
+      document.getElementById('auditStatus').textContent = 'Draft';
+      document.getElementById('lastSaved').textContent = 'Not saved yet';
+      render();
+      showToast('New blank audit started.');
+    }
+
+    function markDraft() { document.getElementById('auditStatus').textContent = 'Draft'; }
+
+    function exportCSV() {
+      syncHeaderFields();
+      const rows = [['Audit ID','Date','Week','Area','Auditor','Category','Item #','Description','Score','Score Label','Comment','Corrective Action','Owner','Due Date','Status','Overall Notes']];
+      CATEGORIES.forEach(cat => cat.items.forEach((text, idx) => {
+        const num = itemNumber(cat.name, idx);
+        const r = currentAudit.responses[num] || {};
+        rows.push([currentAudit.id,currentAudit.date,currentAudit.week,currentAudit.area,currentAudit.auditor,cat.name,num,text,r.score,SCORE_LABELS[r.score] || '',r.comment || '',r.action || '',r.owner || '',r.dueDate || '',r.status || '',currentAudit.notes || '']);
+      }));
+      downloadFile(rows.map(row => row.map(csvEscape).join(',')).join('\n'), fileBase() + '.csv', 'text/csv');
+      showToast('CSV exported.');
+    }
+
+    function exportJSON() {
+      syncHeaderFields();
+      const payload = { app: '6S Audit App', version: 1, exportedAt: new Date().toISOString(), currentAudit, savedAudits };
+      downloadFile(JSON.stringify(payload, null, 2), '6s-audit-backup.json', 'application/json');
+      showToast('JSON backup exported.');
+    }
+
+    function importJSON(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const payload = JSON.parse(reader.result);
+          if (Array.isArray(payload.savedAudits)) savedAudits = payload.savedAudits;
+          if (payload.currentAudit) currentAudit = payload.currentAudit;
+          persistSavedAudits(); render(); showToast('JSON backup imported.');
+        } catch (err) { showToast('Could not import JSON. Check the file and try again.'); }
+      };
+      reader.readAsText(file);
+    }
+
+    function clearAll() {
+      const ok = confirm('This clears all saved 6S audit records from this browser. Export a JSON backup first if you need history. Continue?');
+      if (!ok) return;
+      savedAudits = [];
+      localStorage.removeItem(STORAGE_KEY);
+      renderSavedAudits();
+      showToast('Saved data cleared from this browser.');
+    }
+
+    function downloadFile(content, filename, type) {
+      const blob = new Blob([content], { type });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function fileBase() {
+      const area = (currentAudit.area || 'area').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase();
+      return `6s-audit-${area}-${currentAudit.date || todayISO()}`;
+    }
+
+    function csvEscape(value) {
+      const text = String(value ?? '');
+      if (/[",\n]/.test(text)) return '"' + text.replace(/"/g, '""') + '"';
+      return text;
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+    }
+    function escapeAttr(value) { return escapeHtml(value).replace(/'/g, '&#39;'); }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2800);
+    }
+
+    ['auditDate','auditWeek','area','auditor','overallNotes'].forEach(id => {
+      document.addEventListener('input', e => {
+        if (e.target.id === id) { syncHeaderFields(); markDraft(); updateKPIs(); }
+      });
+      document.addEventListener('change', e => {
+        if (e.target.id === 'auditDate') {
+          currentAudit.date = e.target.value;
+          currentAudit.week = weekISO(currentAudit.date);
+          render();
+        }
+      });
+    });
+
+    document.getElementById('saveAuditBtn').onclick = saveAudit;
+    document.getElementById('newAuditBtn').onclick = newAudit;
+    document.getElementById('exportCsvBtn').onclick = exportCSV;
+    document.getElementById('exportJsonBtn').onclick = exportJSON;
+    document.getElementById('importJson').onchange = e => importJSON(e.target.files[0]);
+    document.getElementById('clearAllBtn').onclick = clearAll;
+    document.getElementById('printBtn').onclick = () => { syncHeaderFields(); window.print(); };
+
+    render();
+  </script>
+</body>
+</html>
